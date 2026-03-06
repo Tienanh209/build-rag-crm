@@ -1,30 +1,44 @@
 import requests
 from bs4 import BeautifulSoup
+from typing import Tuple, Optional
 
-def fetch_and_extract(url: str ):
-    r = requests.get(url)
+
+def fetch_and_extract(url: str) -> Tuple[str, Optional[str]]:
+    r = requests.get(url, timeout=15)
     r.raise_for_status()
-    full_content = ""
-    soup = BeautifulSoup(r.text, 'html.parser')
 
-    # Extract title
-    title = soup.find("h1", id="wiki-page-title").get_text(strip=True)
-    full_content += f"\n# {title}"
-    # Extract content
+    soup = BeautifulSoup(r.text, "html.parser")
+
+    # Extract title safely
+    title_tag = soup.find("h1", id="wiki-page-title")
+    title = title_tag.get_text(strip=True) if title_tag else None
+
+    full_content = ""
+
+    if title:
+        full_content += f"\n# {title}"
+
+    # Extract content safely
     content_div = soup.find("div", id="wiki-content")
+    if not content_div:
+        return full_content.strip(), title
 
     for tag in content_div.find_all(["h2", "h3", "p", "li"]):
         text = tag.get_text(separator=" ", strip=True)
-        
+
+        if not text:
+            continue
+
         if tag.name == "h2":
             full_content += f"\n## {text}"
-        if tag.name == "h3":
+        elif tag.name == "h3":
             full_content += f"\n### {text}"
         elif tag.name == "li":
             full_content += f"\n- {text}"
         else:
             full_content += f"\n{text}"
-    return full_content
+
+    return full_content.strip(), title
 
 def get_urls_from_sitemap(sitemap_url: str):
     response = requests.get(sitemap_url)
