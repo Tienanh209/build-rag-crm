@@ -18,6 +18,7 @@ else
 
     printf "frappe\ncrm\n" > sites/apps.txt
     ./env/bin/pip install -e apps/crm
+    ./env/bin/pip install -e apps/frappe
     bench build --app crm
 
     bench new-site crm.localhost \
