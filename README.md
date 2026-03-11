@@ -24,11 +24,15 @@ docker run -d \
 # Create file .env in project
 
 .env file:
+
 OPENAI_API_KEY="your-api-key"
+
 USER_AGENT = "MyRAGBot/1.0"
+
 DB_CONNECTION = "postgresql+psycopg2://postgres:postgres@localhost:5433/rag_db"
 
 # Run file
 
-Run file ingest_data.py so as to ingest guide data into pgvecto
+Run file ingest_data.py so as to ingest guide data into pgvector
+
 Run file chat_rag.py to start chatbot
