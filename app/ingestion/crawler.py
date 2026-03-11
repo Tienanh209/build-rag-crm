@@ -1,0 +1,41 @@
+import requests
+from bs4 import BeautifulSoup
+from typing import Tuple, Optional
+
+
+def fetch_and_extract(url: str) -> Tuple[str, Optional[str]]:
+    r = requests.get(url, timeout=60)
+    r.raise_for_status()
+
+    soup = BeautifulSoup(r.text, "html.parser")
+
+    title_tag = soup.find("h1", id="wiki-page-title")
+    title = title_tag.get_text(strip=True) if title_tag else None
+
+    full_content = ""
+
+    if title:
+        full_content += f"\n# {title}"
+
+    content_div = soup.find("div", id="wiki-content")
+
+    if not content_div:
+        return full_content.strip(), title
+
+    for tag in content_div.find_all(["h2", "h3", "p", "li"]):
+
+        text = tag.get_text(separator=" ", strip=True)
+
+        if not text:
+            continue
+
+        if tag.name == "h2":
+            full_content += f"\n## {text}"
+        elif tag.name == "h3":
+            full_content += f"\n### {text}"
+        elif tag.name == "li":
+            full_content += f"\n- {text}"
+        else:
+            full_content += f"\n{text}"
+
+    return full_content.strip(), title
