@@ -1,20 +1,48 @@
 ---
+
 name: Feature request
 about: Suggest an idea for this project
-title: ''
-labels: ''
+title: "[FEATURE]: "
+labels: enhancement
 assignees: ''
 
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+## Related Ticket / Branch
 
-**Describe the solution you'd like**
+* **Ticket ID / Issue Link:**
+* **Proposed Branch Name:** 
+## Problem / Use Case
+
+Is your feature request related to a problem? Please describe.
+
+A clear and concise description of what the problem is.
+Example: "Users cannot easily filter CRM contacts by tags."
+
+## Proposed Solution
+
+Describe the solution you'd like.
+
 A clear and concise description of what you want to happen.
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+## Alternatives Considered
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+Describe any alternative solutions or features you've considered.
+
+## Expected Impact
+
+* Who will benefit from this feature?
+* What workflow will improve?
+
+## Environment (if relevant)
+
+* App Version / Commit:
+* Environment: (dev / staging / production)
+
+## Screenshots / Mockups
+
+Add screenshots, diagrams, or UI mockups if applicable.
+
+## Additional Context
+
+Add any other context about the feature request here.
