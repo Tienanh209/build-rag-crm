@@ -17,4 +17,4 @@ def get_urls_from_sitemap(sitemap_url: str):
         if "/crm/" in url:
             urls.append(url)
 
-    return urls
+    return url

@@ -25,12 +25,12 @@ def run_indexing():
 
         content, title = fetch_and_extract(url)
 
-        # document_id = str(uuid.uuid4())
+        document_id = str(uuid.uuid4())
         documents.append(
             Document(
                 page_content=content,
                 metadata={
-                    # "document_id": document_id,
+                    "document_id": document_id,
                     "source_url": url,
                     "section_title": title if title else "Untitled",
                     "ingestion_timestamp": datetime.now(timezone.utc).isoformat()
@@ -47,19 +47,19 @@ def run_indexing():
 
     # Add chunk_id and chunk_index
 
-    # doc_chunk_counter = {}
+    doc_chunk_counter = {}
 
-    # for chunk in chunks:
+    for chunk in chunks:
 
-    #     doc_id = chunk.metadata["document_id"]
+        doc_id = chunk.metadata["document_id"]
 
-    #     if doc_id not in doc_chunk_counter:
-    #         doc_chunk_counter[doc_id] = 0
+        if doc_id not in doc_chunk_counter:
+            doc_chunk_counter[doc_id] = 0
 
-    #     chunk.metadata["chunk_id"] = str(uuid.uuid4())
-    #     chunk.metadata["chunk_index"] = doc_chunk_counter[doc_id]
+        chunk.metadata["chunk_id"] = str(uuid.uuid4())
+        chunk.metadata["chunk_index"] = doc_chunk_counter[doc_id]
 
-    #     doc_chunk_counter[doc_id] += 1
+        doc_chunk_counter[doc_id] += 1
 
 
     db = load_vectorstore()

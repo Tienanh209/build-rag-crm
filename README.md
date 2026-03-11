@@ -1,5 +1,14 @@
 ## AI Instruction Service
 
+### Install 
+uv init 
+uv sync
+
+docker ==> create pgvector
+
+uv run python -m app.scripts.ingest_docs
+
+
 ### Run app
 
 ```bash
@@ -14,7 +23,7 @@ Swagger UI is available at `http://localhost:8000/docs`.
 - Endpoint: `/retrieve`
 - Purpose: orchestrate retrieval from vector database (PGVector)
 
-#### Request body
+#### Request body 
 
 ```json
 {
@@ -73,3 +82,4 @@ curl -X POST "http://localhost:8000/retrieve" \
 
 - If `query_embedding` is provided, retrieval uses vector-by-embedding search.
 - If `query_embedding` is omitted, retrieval uses query-text similarity with relevance score.
+
