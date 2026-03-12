@@ -1,5 +1,4 @@
 from functools import lru_cache
-
 from app.repositories.vector_repository import load_vectorstore
 
 
@@ -16,8 +15,22 @@ def cached_retrieve(query: str):
 
     docs = retriever.invoke(query)
 
-    context = "\n\n".join(
-        [doc.page_content for doc in docs]
-    )
+    context_blocks = []
+    chunk_url_map = {}
 
-    return context
+    for index, doc in enumerate(docs, start=1):
+
+        chunk_id = f"CHUNK_{index}"
+        url = doc.metadata.get("source_url", "Unknown")
+
+        chunk_url_map[chunk_id] = url
+
+        context_blocks.append(
+            f"[{chunk_id}]\n"
+            f"URL: {url}\n"
+            f"{doc.page_content}"
+        )
+
+    context = "\n\n---\n\n".join(context_blocks)
+
+    return context, chunk_url_map

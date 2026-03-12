@@ -1,9 +1,10 @@
+import re
+
 from langchain_openai import ChatOpenAI
 from langchain_core.output_parsers import StrOutputParser
 
 from app.rag.prompt import prompt
 from app.rag.retriever import cached_retrieve
-
 from app.config.config import LLM_MODEL, OPENAI_BASE_URL
 
 
@@ -18,14 +19,39 @@ chain = prompt | llm | StrOutputParser()
 
 def run_rag(question: str):
 
-    context = cached_retrieve(question)
+    context, chunk_url_map = cached_retrieve(question)
 
     response = chain.invoke({
         "context": context,
         "question": question
     })
 
-    return response
+    # Extract cited chunks
+    used_chunks = re.findall(r"\[CHUNK_\d+\]", response)
+
+    if not used_chunks:
+        return {
+            "answer": response,
+            "sources": []
+        }
+
+    used_urls = set()
+
+    for chunk in used_chunks:
+        chunk_id = chunk.strip("[]")
+        url = chunk_url_map.get(chunk_id)
+
+        if url and url != "Unknown":
+            used_urls.add(url)
+    
+    response =  re.sub(r"\[CHUNK_\d+\]", "", response).strip()
+
+    return {
+        "question": question,
+        "answer": response,
+        "sources": list(used_urls),
+
+    }
 
 
 # def run_rag(question: str):

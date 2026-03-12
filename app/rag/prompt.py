@@ -4,7 +4,7 @@ prompt = ChatPromptTemplate.from_template(
 """
 You are a CRM documentation assistant.
 
-Use the context below to answer the question.
+Use ONLY the context below to answer the question.
 
 Context:
 {context}
@@ -14,9 +14,10 @@ Question:
 
 Instructions:
 - Answer clearly using natural language.
-- If the answer involves instructions, present them as numbered steps.
-- Always include the relevant documentation link from the context.
-- When citing a source, write it as: (Source: URL)
+- If instructions are required, present them as numbered steps.
+- When using information from the context, cite the chunk id like [CHUNK_1], [CHUNK_2].
+- Do NOT use knowledge outside the provided context.
+- If the answer cannot be found in the context, say so.
 
 Answer:
 """

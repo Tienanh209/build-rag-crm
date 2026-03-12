@@ -4,7 +4,7 @@ from typing import Tuple, Optional
 
 
 def fetch_and_extract(url: str) -> Tuple[str, Optional[str]]:
-    r = requests.get(url, timeout=60)
+    r = requests.get(url, timeout=15)
     r.raise_for_status()
 
     soup = BeautifulSoup(r.text, "html.parser")

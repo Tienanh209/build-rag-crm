@@ -10,7 +10,8 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     question: str
     answer: str
-
+    sources: list[str]
+    # chunks_used: list[str] | None = None
 
 class RetrievalRequest(BaseModel):
     query: str = Field(..., description="Natural language query from the user")
@@ -28,6 +29,7 @@ class RetrievalRequest(BaseModel):
 class ChunkMetadata(BaseModel):
     section_title: str | None = None
     source_url: str | None = None
+    chunk_index: int | None = None
     module: str | None = None
     feature: str | None = None
 

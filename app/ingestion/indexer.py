@@ -7,7 +7,13 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from app.ingestion.crawler import fetch_and_extract
 from app.ingestion.sitemap import get_urls_from_sitemap
 from app.repositories.vector_repository import load_vectorstore
+from urllib.parse import urlparse
 
+
+def generate_document_id(url: str) -> str:
+    path = urlparse(url).path
+    slug = path.strip("/").replace("/", "_")
+    return f"doc_frappe{slug}"
 
 def run_indexing():
 
@@ -25,7 +31,7 @@ def run_indexing():
 
         content, title = fetch_and_extract(url)
 
-        document_id = str(uuid.uuid4())
+        document_id =  generate_document_id(url)
         documents.append(
             Document(
                 page_content=content,
@@ -46,9 +52,9 @@ def run_indexing():
     chunks = text_splitter.split_documents(documents)
 
     # Add chunk_id and chunk_index
-
     doc_chunk_counter = {}
-
+    chunk_counter = 0
+    
     for chunk in chunks:
 
         doc_id = chunk.metadata["document_id"]
@@ -56,11 +62,14 @@ def run_indexing():
         if doc_id not in doc_chunk_counter:
             doc_chunk_counter[doc_id] = 0
 
-        chunk.metadata["chunk_id"] = str(uuid.uuid4())
-        chunk.metadata["chunk_index"] = doc_chunk_counter[doc_id]
+        chunk_index = doc_chunk_counter[doc_id]
+
+        chunk.metadata["chunk_index"] = chunk_index
+
+        chunk.metadata["chunk_id"] = f"chunk_{chunk_counter}"
 
         doc_chunk_counter[doc_id] += 1
-
+        chunk_counter += 1
 
     db = load_vectorstore()
 

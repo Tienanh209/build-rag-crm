@@ -31,11 +31,12 @@ class RAGService:
 
     def ask(self, question: str):
 
-        answer = run_rag(question)
+        result = run_rag(question)
 
         return {
-            "question": question,
-            "answer": answer
+            "question": result["question"],
+            "answer": result["answer"],
+            "sources": result["sources"]
         }
 
     def retrieve(
@@ -89,9 +90,12 @@ class RAGService:
             
             chunk_id = metadata.get("chunk_id") or metadata.get("id")
 
+            chunk_index = metadata.get("chunk_index")
+
             normalized_metadata = {
                 "section_title": metadata.get("section_title") or feature,
                 "source_url": source_url,
+                "chunk_index": chunk_index,
                 "module": metadata.get("module") or module,
                 "feature": metadata.get("feature") or feature,
             }

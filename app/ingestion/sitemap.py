@@ -13,8 +13,9 @@ def get_urls_from_sitemap(sitemap_url: str):
 
     for loc in soup.find_all("loc"):
         url = loc.text
-
+        # print(f"{url}")
         if "/crm/" in url:
             urls.append(url)
 
-    return url
+    return urls
+
