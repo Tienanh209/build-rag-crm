@@ -31,6 +31,7 @@ def run_rag(question: str):
 
     if not used_chunks:
         return {
+            "question": question,
             "answer": response,
             "sources": []
         }
@@ -53,23 +54,3 @@ def run_rag(question: str):
 
     }
 
-
-# def run_rag(question: str):
-
-#     context = cached_retrieve(question)
-
-#     print("\n===== USER QUESTION =====")
-#     print(question)
-
-#     print("\n===== RETRIEVED CONTEXT =====")
-#     print(context[:1000])  # tránh spam terminal
-
-#     response = chain.invoke({
-#         "context": context,
-#         "question": question
-#     })
-
-#     print("\n===== LLM ANSWER =====")
-#     print(response)
-
-#     return response

@@ -11,7 +11,6 @@ class ChatResponse(BaseModel):
     question: str
     answer: str
     sources: list[str]
-    # chunks_used: list[str] | None = None
 
 class RetrievalRequest(BaseModel):
     query: str = Field(..., description="Natural language query from the user")

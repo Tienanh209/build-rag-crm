@@ -6,10 +6,27 @@ FastAPI service for retrieval and chat over indexed Frappe documentation using P
 
 - Python 3.12+
 - [uv](https://docs.astral.sh/uv/)
-- Docker (for local PGVector)
+- Docker (required for Docker flow, optional for local flow if you use external Postgres)
 - OpenAI-compatible API key and base URL
 
-## 1. Install dependencies
+## 1. Configure environment variables
+
+Create a `.env` file in the project root:
+
+```env
+DB_CONNECTION=postgresql+psycopg://postgres:postgres@localhost:5433/rag_db
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_API_KEY=your_api_key_here
+```
+
+Notes:
+
+- `COLLECTION_NAME`, `EMBEDDING_MODEL`, and `LLM_MODEL` are defined in `app/config/config.py`.
+- Default collection is `frappe_docs`.
+
+## 2. Local setup and start
+
+### 2.1 Install dependencies
 
 From the project root:
 
@@ -37,53 +54,29 @@ Install project dependencies:
 uv sync
 ```
 
-## 2. Configure environment variables
+### 2.2 Start database (if you want local app + Docker DB)
 
-Create a `.env` file in the project root:
-
-```env
-DB_CONNECTION=postgresql+psycopg://postgres:postgres@localhost:5433/rag_db
-OPENAI_BASE_URL=https://api.openai.com/v1
-OPENAI_API_KEY=your_api_key_here
-```
-
-Notes:
-
-- `COLLECTION_NAME`, `EMBEDDING_MODEL`, and `LLM_MODEL` are defined in `app/config/config.py`.
-- Default collection is `frappe_docs`.
-
-## 3. Docker architecture in this project
-
-The Docker setup has 3 services:
-
-- `db`: PostgreSQL + PGVector (`pgvector/pgvector:pg16`), exposed at `localhost:5433`
-- `app`: FastAPI server (`uvicorn app.main:app`), exposed at `localhost:8000`
-- `ingest`: one-shot indexing job (`python -m app.scripts.ingest_docs`), used only when initializing/re-indexing data
-
-Main Docker files:
-
-- `docker/docker-compose.yml`
-- `docker/Dockerfile.app`
-- `docker/Dockerfile.ingest`
-
-## 4. Start DB and API
-
-From the project root, build and start `db` + `app`:
+From the `docker` folder:
 
 ```bash
-docker compose -f docker/docker-compose.yml up -d --build db app
+cd docker
+docker compose up -d db
 ```
 
-Check status:
+### 2.3 Ingest documents (local)
+
+From the project root:
 
 ```bash
-docker compose -f docker/docker-compose.yml ps
+uv run python -m app.scripts.ingest_docs
 ```
 
-View logs:
+### 2.4 Start API (local)
+
+From the project root:
 
 ```bash
-docker compose -f docker/docker-compose.yml logs -f db app
+uv run uvicorn app.main:app --reload
 ```
 
 API endpoints:
@@ -91,46 +84,107 @@ API endpoints:
 - API root: `http://localhost:8000/`
 - Swagger UI: `http://localhost:8000/docs`
 
-## 5. Run ingestion (initial setup or re-index)
+## 3. Docker setup and start
 
-Run ingestion as a one-shot container (profile `setup`):
+The Docker setup has 2 services:
+
+- `db`: PostgreSQL + PGVector (`pgvector/pgvector:pg16`), exposed at `localhost:5433`
+- `app`: FastAPI server with automatic initialization, exposed at `localhost:8000`
+
+The `app` service automatically:
+
+- Waits for the database to be ready
+- Installs dependencies
+- Initializes vector store
+- Runs ingestion automatically when the collection is empty
+- Starts the FastAPI application
+
+Main Docker files:
+
+- `docker/docker-compose.yml`: Orchestration configuration
+- `docker/Dockerfile.app`: Application container image
+- `docker/init.sh`: Startup script for initialization and application launch
+
+### 3.1 Start with Docker Compose
+
+**Start the entire project**:
 
 ```bash
-docker compose -f docker/docker-compose.yml --profile setup run --rm ingest
+cd docker
+docker compose up -d
 ```
 
-When finished successfully, the `ingest` container exits automatically.
+That's it! Docker will:
 
-If you want to ingest locally (outside Docker):
+1. Build the application image
+2. Start PostgreSQL database
+3. Wait for database readiness
+4. Start the FastAPI application
+
+Check status:
 
 ```bash
-uv run python -m app.scripts.ingest_docs
+docker compose ps
 ```
 
-## 6. Common Docker operations
+View logs:
+
+```bash
+docker compose logs -f app
+```
+
+API endpoints:
+
+- API root: `http://localhost:8000/`
+- Swagger UI: `http://localhost:8000/docs`
+- Health check: `curl http://localhost:8000/`
+
+### 3.2 Run ingestion manually (Docker)
+
+If you want to force re-ingestion while containers are running:
+
+```bash
+docker compose exec app python -m app.scripts.ingest_docs
+```
+
+### 3.3 Stop and cleanup
+
+Stop services:
+
+```bash
+docker compose down
+```
+
+Stop and remove data volumes:
+
+```bash
+docker compose down -v
+```
+
+### 3.4 Common Docker operations
 
 Restart only API service:
 
 ```bash
-docker compose -f docker/docker-compose.yml restart app
+docker compose restart app
 ```
 
 Stop all services:
 
 ```bash
-docker compose -f docker/docker-compose.yml down
+docker compose down
 ```
 
 Stop and remove DB volume (this deletes all indexed data):
 
 ```bash
-docker compose -f docker/docker-compose.yml down -v
+docker compose down -v
 ```
 
-Rebuild images after code/dependency changes:
+Rebuild app image after code/dependency changes:
 
 ```bash
-docker compose -f docker/docker-compose.yml build --no-cache app ingest
+docker compose build --no-cache app
 ```
 
 ## API usage
@@ -210,12 +264,12 @@ Response:
 - If DB connection fails, verify `DB_CONNECTION` in `.env` and check container health with:
 
 ```bash
-docker compose -f docker/docker-compose.yml ps
+docker compose ps
 ```
 
 - If API is up but request fails, inspect logs:
 
 ```bash
-docker compose -f docker/docker-compose.yml logs -f app
+docker compose logs -f app
 ```
 

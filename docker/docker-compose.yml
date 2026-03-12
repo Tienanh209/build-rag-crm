@@ -3,7 +3,6 @@ name: ai_instruction_service
 services:
   db:
     image: pgvector/pgvector:pg16
-    container_name: ai_instruction_pgvector
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -23,9 +22,16 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.app
-    container_name: ai_instruction_service
     env_file:
       - ../.env
+    environment:
+      DB_CONNECTION: postgresql+psycopg://postgres:postgres@db:5432/rag_db
+      RUN_INGESTION_ON_STARTUP: auto
+    command: bash /workspace/init.sh
+    working_dir: /app
+    volumes:
+      - .:/workspace:cached
+      - ..:/app:cached
     ports:
       - "8000:8000"
     depends_on:
@@ -44,20 +50,6 @@ services:
       retries: 10
       start_period: 10s
     restart: unless-stopped
-
-  ingest:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile.ingest
-    container_name: ai_instruction_ingest
-    env_file:
-      - ../.env
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: "no"
-    profiles:
-      - setup
 
 volumes:
   pgdata:
