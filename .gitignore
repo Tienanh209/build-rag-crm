@@ -105,24 +105,3 @@ config/redis_socketio.conf
 *.orig
 .cache/
 tmp/
-
-
-
-# ── Frappe App artifacts ──────────────────────────────────────────────────────
-# This ignores the .git folders, but see the "Pro Tip" below to fully fix this
-apps/*/.git
-apps/*/dist/
-apps/*/*.egg-info/
-apps/*/node_modules/
-
-# ── Git Configuration ─────────────────────────────────────────────────────────
-# Force consistent line endings for specific text files that caused warnings
-Procfile text eol=lf
-*.txt text eol=lf
-*.json text eol=lf
-
-# ── Project Specifics ─────────────────────────────────────────────────────────
-# Ensure these specific app directories don't cause ghosting issues
-apps/crm/
-apps/crm_chat_override/
-apps/frappe/
