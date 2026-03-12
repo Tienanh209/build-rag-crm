@@ -38,9 +38,9 @@ const cancelDelete  = () => { confirmDeleteId.value = null }
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span>Chat AI</span>
         </div>
-        <button class="icon-btn" @click="chatStore.toggleSidebar" title="Collapse">
+        <!-- <button class="icon-btn" @click="chatStore.toggleSidebar" title="Collapse">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
+        </button> -->
       </div>
 
       <button class="new-conv-btn" @click="chatStore.createConversation">
@@ -78,9 +78,9 @@ const cancelDelete  = () => { confirmDeleteId.value = null }
     </div>
   </aside>
 
-  <button v-if="!chatStore.isSidebarOpen" class="sidebar-reopen" @click="chatStore.toggleSidebar" title="Open sidebar">
+  <!-- <button v-if="!chatStore.isSidebarOpen" class="sidebar-reopen" @click="chatStore.toggleSidebar" title="Open sidebar">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-  </button>
+  </button> -->
 
   <Teleport to="body">
     <Transition name="modal-fade">

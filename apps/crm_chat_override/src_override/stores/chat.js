@@ -11,7 +11,7 @@ const M = (fn) => `crm_chat_override.api.chat_api.${fn}`
 export const useChatStore = defineStore('chat', () => {
   const conversations         = ref([])
   const currentConversationId = ref(null)
-  const isSidebarOpen         = ref(true)
+  const isSidebarOpen         = ref(false)
 
   // ── Load ───────────────────────────────────────────────────────────────────
 

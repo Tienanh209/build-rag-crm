@@ -2,6 +2,9 @@
 import { useUserStore } from '@/stores/user'
 import { call } from 'frappe-ui'   // frappe-ui's call() automatically attaches the CSRF token
 
+import { useChatStore } from '@/stores/chat'
+const chatStore = useChatStore()
+
 const userStore = useUserStore()
 
 const logout = async () => {
@@ -16,6 +19,15 @@ const initial = () => (userStore.userName || userStore.userEmail || '?')[0].toUp
 <template>
   <header class="chat-header">
     <div class="chat-header__left">
+      <button class="icon-btn" :title="chatStore.isSidebarOpen ? 'Close sidebar' : 'Open sidebar'"
+        @click="chatStore.toggleSidebar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+          style="transition: transform 0.2s ease"
+          :style="{ transform: chatStore.isSidebarOpen ? 'rotate(180deg)' : 'rotate(0deg)' }">
+          <path d="M9 18l6-6-6-6"/>
+        </svg>
+      </button>
       <div class="chat-header__avatar-wrap">
         <!-- <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
