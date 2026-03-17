@@ -1,0 +1,46 @@
+# ── Frappe bench — ignore everything except crm_chat_override ──────────────
+Project/env/
+Project/wkhtmltox_file.deb
+Project/frappe-bench/env/
+Project/frappe-bench/logs/
+Project/frappe-bench/config/
+Project/frappe-bench/sites/
+Project/frappe-bench/apps/frappe/
+Project/frappe-bench/apps/crm/
+Project/frappe-bench/apps/erpnext/
+Project/frappe-bench/node_modules/
+
+# ── Inside crm_chat_override — ignore build artifacts ──────────────────────
+Project/frappe-bench/apps/crm_chat_override/frontend/node_modules/
+Project/frappe-bench/apps/crm_chat_override/frontend/.vite/
+Project/frappe-bench/apps/crm_chat_override/crm_chat_override/public/frontend/
+Project/frappe-bench/apps/crm_chat_override/crm_chat_override/www/crm.html
+
+# ── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# ── Node / Vite ─────────────────────────────────────────────────────────────
+node_modules/
+dist/
+.vite/
+*.local
+
+# ── OS / Editor ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Env files ───────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
