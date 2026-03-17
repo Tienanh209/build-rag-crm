@@ -1,0 +1,35 @@
+version: "3.7"
+name: crm
+services:
+  mariadb:
+    image: mariadb:11.8
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --skip-innodb-read-only-compressed # Temporary fix for MariaDB 10.6
+    environment:
+      MYSQL_ROOT_PASSWORD: 123
+    volumes:
+      - mariadb-data:/var/lib/mysql
+
+  redis:
+    image: redis:alpine
+
+  frappe:
+    image: khoa100/frappe:custom-16 #personal image, change later
+    command: bash /workspace/init.sh
+    environment:
+      - SHELL=/bin/bash
+    working_dir: /home/frappe
+    #Change the volume paths as per your local setup
+    volumes:
+      - .:/workspace:cached
+      - ../apps/crm:/home/frappe/frappe-bench/apps/crm
+      - ../apps/crm_chat_override:/home/frappe/frappe-bench/apps/crm_chat_override
+    ports:
+      - 8000:8000
+      - 9000:9000
+
+volumes:
+  mariadb-data:
