@@ -1,8 +1,9 @@
 import requests
 from bs4 import BeautifulSoup
 from typing import Tuple, Optional
+from urllib.parse import urlparse
 
-
+# fetch and extract website data - specify for frappe documentation
 def fetch_and_extract(url: str) -> Tuple[str, Optional[str]]:
     r = requests.get(url, timeout=15)
     r.raise_for_status()
@@ -40,7 +41,8 @@ def fetch_and_extract(url: str) -> Tuple[str, Optional[str]]:
 
     return full_content.strip(), title
 
-def get_urls_from_sitemap(sitemap_url: str):
+# Get all urls from sitemap website
+def get_urls_from_sitemap(sitemap_url: str, condition: str):
     response = requests.get(sitemap_url)
     response.raise_for_status()
     soup = BeautifulSoup(response.text, "xml")
@@ -49,8 +51,14 @@ def get_urls_from_sitemap(sitemap_url: str):
 
     for loc in soup.find_all('loc'):
         url = loc.text
-        if "/crm/" in url:
+        if condition in url:
             urls.append(url)
     print(f"Total CRM URLs found: {len(urls)}")
     
     return urls
+
+
+def generate_document_id(url: str, docs_name: str) -> str:
+	path = urlparse(url).path
+	slug = path.strip("/").replace("/", "_")
+	return f"{docs_name}{slug}"

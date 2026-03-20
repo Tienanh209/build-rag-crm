@@ -1,38 +1,117 @@
-# Create virtual environment
+# build-rag-crm
 
+FastAPI service for CRM retrieval using PGVector.
+
+## 1) Prerequisites
+
+- Python 3.12+
+- `uv` (for local development)
+- Docker + Docker Compose (for container run)
+- OpenAI-compatible API key
+
+## 2) Environment variables
+
+Create `.env` at project root:
+
+```env
+OPENAI_API_KEY=your-api-key
+OPENAI_BASE_URL=your_base_url
+DB_CONNECTION=postgresql+psycopg2://postgres:postgres@localhost:[port]/[name_db]
+```
+
+Notes:
+
+- Local run uses `DB_CONNECTION` from `.env`.
+- Docker Compose overrides `DB_CONNECTION` inside container to use `vector-db`.
+
+## 3) Run locally (without app container)
+
+1. Create and activate virtual environment:
+
+```bash
 uv venv
-
-## Window
-
-## Macos
-
 source .venv/bin/activate
+```
 
-# Install dependencies
+2. Install dependencies from `pyproject.toml`:
 
-uv pip install -r requirements.txt
+```bash
+uv sync
+```
 
-# Run docker
+3. Start PostgreSQL + pgvector:
 
+```bash
 docker run -d \
- --name pgvector \
- -e POSTGRES_PASSWORD=postgres \
- -e POSTGRES_DB=rag_db \
- -p 5433:5432 \
- pgvector/pgvector:pg16
+  --name pgvector \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=[name_db] \
+  -p [port]:[port] \
+  pgvector/pgvector:pg16
+```
 
-# Create file .env in project
+4. Start API:
 
-.env file:
+```bash
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+```
 
-OPENAI_API_KEY="your-api-key"
+## 4) Run with Docker Compose (recommended)
 
-USER_AGENT = "MyRAGBot/1.0"
+From project root:
 
-DB_CONNECTION = "postgresql+psycopg2://postgres:postgres@localhost:5433/rag_db"
+```bash
+docker compose -f docker/docker-compose.yml up --build
+```
 
-# Run file
+This starts:
 
-Run file ingest_data.py so as to ingest guide data into pgvector
+- `vector-db` (pgvector)
+- `ai-service` (FastAPI app)
 
-Run file chat_rag.py to start chatbot
+`ai-service` runs `docker/init.sh`, which:
+
+- waits for DB readiness
+- installs app dependencies via `pip install .`
+- initializes vector store
+- evaluates ingestion policy and runs ingestion if needed
+- starts FastAPI on port `8001`
+
+Useful env flag for startup behavior:
+
+- `RUN_INGESTION_ON_STARTUP=auto|true|false` (default `auto`)
+
+## 5) API quick check
+
+Health check:
+
+```bash
+curl http://localhost:8001/health
+```
+
+Retrieval API:
+
+```bash
+curl -X POST http://localhost:8001/api/retrieve \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "How to create a lead?",
+    "top_k": 4,
+    "filters": null,
+    "include_metadata": true
+  }'
+```
+
+## 6) Stop services
+
+- If using `docker run` for DB:
+
+```bash
+docker rm -f pgvector
+```
+
+- If using Compose:
+
+```bash
+docker compose -f docker/docker-compose.yml down
+```

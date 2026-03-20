@@ -4,6 +4,7 @@ from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_postgres import PGVector
 from langchain.prompts import ChatPromptTemplate
 from langchain.schema import StrOutputParser
+
 import os
 load_dotenv()
 
@@ -11,7 +12,7 @@ load_dotenv()
 def load_vectorstore():
     embeddings = OpenAIEmbeddings(
         model="text-embedding-3-small",
-        base_url="https://llm.ptnglobalcorp.com"
+        base_url=os.getenv("OPENAI_BASE_URL"),
     )
 
     COLLECTION_NAME = "frappe_docs"
