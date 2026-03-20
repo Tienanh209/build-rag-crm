@@ -17,7 +17,7 @@ const isStreaming  = ref(false)
 const inputText    = ref('')
 const chatEnd      = ref(null)
 const inputRef     = ref(null)
-const showHistory  = ref(false)  
+const showHistory  = ref(false)
 let   abortCtrl    = null
 let   msgCounter   = 0
 
@@ -31,20 +31,19 @@ const STREAM_URL = '/api/method/crm.api.chat_api.chat_stream'
 
 // ── Load conversations on mount ───────────────────────────────────────────────
 onMounted(async () => {
-  showHistory.value = false 
-  
+  showHistory.value = false
+
   await chatStore.loadConversations()
-  // Auto-select most recent conversation if any
   if (chatStore.conversations.length && !chatStore.currentConversationId) {
-    chatStore.currentConversationId = chatStore.conversations[0].id
+    chatStore.switchConversation(chatStore.conversations[0].id)
   }
   nextTick(() => inputRef.value?.focus())
-  
+
   document.addEventListener('keydown', onKeydown)
   document.addEventListener('click', closeMenu)
 })
 
-// ── Switch conversation ──────────────────────────────────────────────────
+// ── Switch conversation ───────────────────────────────────────────────────────
 watch(() => chatStore.currentConversationId, async (id) => {
   abortCtrl?.abort()
   if (!id) { messages.value = []; return }
@@ -72,49 +71,41 @@ const handleSend = async () => {
   abortCtrl = new AbortController()
 
   try {
+    const historyToSend = messages.value
+      .filter(m => m.role !== 'assistant' || m.content)
+      .map(m => ({ role: m.role, content: m.content }))
+
     const resp = await fetch(STREAM_URL, {
-      method:  'POST',
-      signal:  abortCtrl.signal,
+      method: 'POST',
+      signal: abortCtrl.signal,
       headers: {
-        'Content-Type':        'application/json',
         'X-Frappe-CSRF-Token': getCsrf(),
-        'X-Conversation-Id':   chatStore.currentConversationId ?? '',
       },
-      body: JSON.stringify({
-        messages: messages.value
-          .filter(m => m.role !== 'assistant' || m.content)
-          .map(m => ({ role: m.role, content: m.content }))
+      body: new URLSearchParams({
+        conversation_id: chatStore.currentConversationId ?? '',
+        messages: JSON.stringify(historyToSend),
       }),
     })
 
-    if (!resp.ok) throw new Error(`${resp.status}`)
-
-    const reader  = resp.body.getReader()
-    const decoder = new TextDecoder()
-    let   full    = ''
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      full += decoder.decode(value, { stream: true })
-      messages.value = messages.value.map(m =>
-        m.id === assistantId ? { ...m, content: full } : m
-      )
-      scrollBottom()
+    if (!resp.ok) {
+      const errText = await resp.text()
+      throw new Error(`${resp.status}: ${errText}`)
     }
 
-    if (full && chatStore.currentConversationId) {
-      const { call } = await import('frappe-ui')
-      await call('crm.api.chat_api.save_message', {
-        conversation_id: chatStore.currentConversationId,
-        message: text, reply: full,
-      }).catch(e => console.error('save_message:', e))
-    }
+    const data = await resp.json()
+    const reply = data.message ?? data.reply ?? ''
+
+    messages.value = messages.value.map(m =>
+      m.id === assistantId ? { ...m, content: reply } : m
+    )
+    scrollBottom()
 
   } catch (err) {
     if (err.name !== 'AbortError') {
       messages.value = messages.value.map(m =>
-        m.id === assistantId ? { ...m, content: 'error: ' + err.message } : m
+        m.id === assistantId
+          ? { ...m, content: '⚠️ Error: ' + err.message }
+          : m
       )
     }
   } finally {
@@ -130,9 +121,7 @@ const newChat = async () => {
   await chatStore.createConversation()
 }
 
-const selectConversation = (id) => {
-  chatStore.currentConversationId = id
-}
+const selectConversation = (id) => chatStore.switchConversation(id)
 
 const expandToFullPage = () => {
   const route = router.resolve({ name: 'ChatAI' })
@@ -159,10 +148,13 @@ const userInitial = computed(() => {
 })
 
 // ── Conversation context menu ─────────────────────────────────────────────────
-const menuOpenId   = ref(null)
-const renamingId   = ref(null)
-const renameText   = ref('')
-const renameInput  = ref(null)
+const menuOpenId  = ref(null)
+const renamingId  = ref(null)
+const renameText  = ref('')
+const renameInput = ref(null)
+
+// ── Delete confirmation ───────────────────────────────────────────────────────
+const deleteConfirmId = ref(null)   // holds the conv.id pending confirmation
 
 const openMenu = (e, id) => {
   e.stopPropagation()
@@ -171,8 +163,8 @@ const openMenu = (e, id) => {
 
 const startRename = (conv) => {
   menuOpenId.value = null
-  renamingId.value  = conv.id
-  renameText.value  = conv.name
+  renamingId.value = conv.id
+  renameText.value = conv.name
   nextTick(() => renameInput.value?.[0]?.focus())
 }
 
@@ -183,29 +175,50 @@ const commitRename = async (id) => {
   renamingId.value = null
 }
 
-const confirmDelete = async (id) => {
+// user clicks Delete → close dropdown, show confirm dialog
+const requestDelete = (id) => {
   menuOpenId.value = null
+  deleteConfirmId.value = id
+}
+
+//  user confirms → actually delete
+const confirmDelete = async () => {
+  const id = deleteConfirmId.value
+  deleteConfirmId.value = null
   await chatStore.deleteConversation(id)
 }
 
-const onKeydown = (e) => { if (e.key === 'Escape') emit('close') }
+//  user cancels → dismiss dialog
+const cancelDelete = () => {
+  deleteConfirmId.value = null
+}
+
+const onKeydown = (e) => {
+  if (e.key === 'Escape') {
+    // If confirm dialog is open, close it first; otherwise close the popup
+    if (deleteConfirmId.value) {
+      cancelDelete()
+    } else {
+      emit('close')
+    }
+  }
+}
 const closeMenu = () => { menuOpenId.value = null }
 
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeydown)
   document.removeEventListener('click', closeMenu)
 })
-
 </script>
 
 <template>
   <!-- Backdrop -->
   <div class="chat-popup-backdrop" @click.self="$emit('close')">
-    
+
     <!-- Popup container -->
     <div class="chat-popup">
 
-      <!-- LEFT: History panel -  -->
+      <!-- LEFT: History panel -->
       <Transition name="history-slide">
         <div v-if="showHistory" class="chat-popup-history">
           <div class="chat-popup-history__header">
@@ -254,10 +267,14 @@ onUnmounted(() => {
                   @click.stop
                 >
                   <button @click="startRename(conv)">Rename</button>
-                  <button class="chat-popup-conv-menu__delete" @click="confirmDelete(conv.id)">Delete</button>
+                  <button
+                    class="chat-popup-conv-menu__delete"
+                    @click.stop="requestDelete(conv.id)"
+                  >Delete</button>
                 </div>
               </template>
             </div>
+
             <div v-if="!chatStore.conversations.length" class="chat-popup-conv-empty">
               No conversations yet
             </div>
@@ -282,7 +299,6 @@ onUnmounted(() => {
           <span class="chat-popup-header__title">Chatbot</span>
 
           <div class="chat-popup-header__actions">
-            <!-- Expand to full page -->
             <button class="chat-popup-header__btn" @click="expandToFullPage" title="Open full page">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -292,7 +308,6 @@ onUnmounted(() => {
                 <line x1="3"  y1="21" x2="10" y2="14"/>
               </svg>
             </button>
-            <!-- Close -->
             <button class="chat-popup-header__btn" @click="$emit('close')" title="Close">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -317,7 +332,6 @@ onUnmounted(() => {
           >
             <div class="chat-popup-bubble" :class="`chat-popup-bubble--${msg.role}`">
               <span v-if="msg.content" v-html="fmt(msg.content)" />
-              <!-- typing dots while empty assistant placeholder -->
               <span v-else class="chat-popup-typing">
                 <span></span><span></span><span></span>
               </span>
@@ -348,5 +362,31 @@ onUnmounted(() => {
 
       </div>
     </div>
+
+    <!-- ── Delete confirmation dialog ──────────────────────────────────────────── -->
+    <Transition name="modal-fade">
+      <div
+        v-if="deleteConfirmId"
+        class="modal-overlay"
+        @click.self="cancelDelete"
+      >
+        <div class="modal-box">
+          <div class="modal-box__icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+            </svg>
+          </div>
+          <h3>Delete conversation?</h3>
+          <p>This conversation and all its messages will be permanently removed.</p>
+          <div class="modal-box__actions">
+            <button class="modal-btn modal-btn--cancel" @click="cancelDelete">Cancel</button>
+            <button class="modal-btn modal-btn--delete" @click="confirmDelete">Delete</button>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>

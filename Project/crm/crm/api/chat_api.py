@@ -1,8 +1,7 @@
 import frappe
+
 import requests
 import json
-import os
-from werkzeug.wrappers import Response as WerkzeugResponse
 
 
 def _current_user():
@@ -13,80 +12,122 @@ def _current_user():
 
 
 def _rag_url():
-    return (
-        frappe.conf.get("rag_service_url")
-        or os.environ.get("RAG_SERVICE_URL", "http://localhost:8000")
-    )
+    return frappe.conf.get("rag_api_url", "http://ai-app:8001")
 
-
-# ── Streaming endpoint (called by @ai-sdk/vue useChat) ────────────────────────
 
 @frappe.whitelist()
 def chat_stream():
-    """
-    Streaming proxy for @ai-sdk/vue useChat.
 
-    useChat sends:  POST { messages: [...], id: "conversation-id" }
-    We forward to:  POST {rag_url}/api/chat  with the same body
-    RAG returns:    plain text stream (streamProtocol: 'text')
-    We forward:     the stream back to the browser
-
-    Frappe returns a raw WerkzeugResponse → no JSON wrapping.
-    """
+    # ------------------------------------------------------------------ #
+    #  Receive POST, extract fields                               #
+    # ------------------------------------------------------------------ #
     user = _current_user()
+    payload = frappe.form_dict
 
-    # Read body — Frappe parses JSON body into form_dict
-    messages        = frappe.form_dict.get("messages", [])
+    messages = payload.get("messages", [])
     if isinstance(messages, str):
         messages = json.loads(messages)
-    conversation_id = frappe.request.headers.get("X-Conversation-Id", "")
 
-    def generate():
-        try:
-            with requests.post(
-                f"{_rag_url()}/chat",
-                json={
-                    "messages":        messages,
-                    "conversation_id": conversation_id,
-                    "user":            user,
-                },
-                stream=True,
-                timeout=60,
-            ) as r:
-                r.raise_for_status()
-                for chunk in r.iter_content(chunk_size=None):
-                    if chunk:
-                        yield chunk
-
-        except requests.ConnectionError:
-            # RAG not running — stream a friendly message in plain text format
-            msg = " The AI service is not running yet. Please start the RAG microservice on port 8001."
-            yield msg.encode()
-
-        except requests.Timeout:
-            yield " The AI service timed out. Please try again.".encode()
-
-        except Exception as exc:
-            frappe.log_error(str(exc), "Chat AI – stream error")
-            yield "Something went wrong. Please try again.".encode()
-
-    return WerkzeugResponse(
-        generate(),
-        status=200,
-        mimetype="text/plain; charset=utf-8",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",   # disable nginx buffering so chunks arrive immediately
-        },
-        direct_passthrough=True,
+    conversation_id = (
+        payload.get("conversation_id")
+        or frappe.request.headers.get("X-Conversation-Id")
     )
+    if not conversation_id:
+        frappe.throw("conversation_id is required")
+
+    current_msg_text = messages[-1].get("content", "") if messages else ""
+    if not current_msg_text:
+        frappe.throw("Message content is empty")
+
+    # ------------------------------------------------------------------ #
+    #  Insert user message to MariaDB                            #
+    # ------------------------------------------------------------------ #
+    frappe.get_doc({
+        "doctype":      "Chat AI Message",
+        "user":         user,
+        "conversation": conversation_id,
+        "role":         "user",
+        "content":      current_msg_text,
+    }).insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    # ------------------------------------------------------------------ #
+    #  Select last 4 history messages for this conversation       #
+    # ------------------------------------------------------------------ #
+    history_records = frappe.get_all(
+        "Chat AI Message",
+        filters={"conversation": conversation_id, "user": user},
+        fields=["role", "content", "creation"],
+        order_by="creation asc",
+        limit=5,  # 4 history + the one just inserted
+    )
+
+    # Remove the message we just inserted to avoid duplication
+    if history_records and history_records[-1].get("content") == current_msg_text:
+        history_records = history_records[:-1]
+
+    # Take only the last 4
+    history_records = history_records[-4:]
+
+    # ------------------------------------------------------------------ #
+    # — Combine history + current message, | ; TODO: POST to /retrieve       #
+    # ------------------------------------------------------------------ #
+    query_parts = [record["content"] for record in history_records]
+    query_parts.append(current_msg_text)
+    combined_query = "\n".join(query_parts)
+
+    try:
+        retrieval_response = requests.post(
+            f"{_rag_url()}/..TODO....",
+            json={
+                "query": combined_query,
+                "top_k": 1,
+            },
+            timeout=15,
+        )
+        retrieval_response.raise_for_status()
+        results = retrieval_response.json().get("results", [])
+
+        if not results:
+            frappe.throw("No results returned from RAG service")
+
+        top_result = results[0]
+        text       = top_result.get("text", "")
+        source_url = top_result.get("metadata", {}).get("source_url", "")
+
+    except requests.exceptions.Timeout:
+        frappe.log_error("RAG API timed out", "Middleware Timeout")
+        frappe.throw("The AI service took too long to respond. Please try again.")
+
+    except requests.exceptions.RequestException:
+        frappe.log_error(frappe.get_traceback(), "Middleware Request Error")
+        frappe.throw("Could not reach the AI service. Please try again.")
+
+    # ------------------------------------------------------------------ #
+    # — TODO: Format result, return to frontend                     #
+    # ------------------------------------------------------------------ #
+    assistant_content = f"text: {text}\nsource: {source_url}"
+
+    # ------------------------------------------------------------------ #
+    #  — Save assistant reply to MariaDB                            #
+    # ------------------------------------------------------------------ #
+    frappe.get_doc({
+        "doctype":      "Chat AI Message",
+        "user":         user,
+        "conversation": conversation_id,
+        "role":         "assistant",
+        "content":      assistant_content,
+    }).insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    return {"message": assistant_content}
+
 
 
 # ── Save message after streaming completes (called by onFinish in ChatView) ───
-
 @frappe.whitelist()
-def save_message(conversation_id, message, reply):
-    """Called by ChatView.onFinish to persist the exchange after streaming ends."""
+def save_message(conversation_id, role, content):
+    """Aligns with the new bubble-per-row schema"""
     user = _current_user()
 
     if not conversation_id:
@@ -101,8 +142,8 @@ def save_message(conversation_id, message, reply):
             "doctype":      "Chat AI Message",
             "user":         user,
             "conversation": conversation_id,
-            "message":      (message or "").strip(),
-            "reply":        (reply   or "").strip(),
+            "role":         role,        # 'user' or 'assistant'
+            "content":      (content or "").strip(),
         }).insert(ignore_permissions=True)
         frappe.db.commit()
     except Exception as exc:
@@ -110,7 +151,6 @@ def save_message(conversation_id, message, reply):
         frappe.log_error(str(exc), "Chat AI – save_message")
 
     return {"success": True}
-
 
 # ── Conversation CRUD 
 
@@ -171,46 +211,63 @@ def delete_conversation(conversation_id):
 
 
 @frappe.whitelist()
-def get_chat_history(conversation_id=""):
+def get_chat_history(conversation_id):
     user = _current_user()
-    filters = {"user": user}
-    if conversation_id:
-        filters["conversation"] = conversation_id
-    rows = frappe.get_all(
+    # Verify ownership via the Conversation
+    owner = frappe.db.get_value("Chat AI Conversation", conversation_id, "user")
+    if not owner:
+        frappe.throw("Conversation not found", frappe.DoesNotExistError)
+    if owner != user:
+        frappe.throw("Not authorised", frappe.PermissionError)
+
+    return frappe.get_all(
         "Chat AI Message",
-        filters=filters,
-        fields=["name", "message", "reply"],
+        filters={"conversation": conversation_id},  # ownership already verified above
+        fields=["name as id", "role", "content", "creation as createdAt"],
         order_by="creation asc",
     )
-    return {"message": rows}
-
 
 # ── One-time bootstrap ────────────────────────────────────────────────────────
-
 def setup_doctypes():
+    #  Chat AI Conversation (The 'Conversations' table)
     if not frappe.db.exists("DocType", "Chat AI Conversation"):
         frappe.get_doc({
-            "doctype": "DocType", "name": "Chat AI Conversation",
-            "module": "FCRM", "custom": 1,
+            "doctype": "DocType",
+            "name": "Chat AI Conversation",
+            "module": "FCRM",
+            "custom": 1,
             "fields": [
-                {"fieldname": "user",  "fieldtype": "Link", "options": "User", "label": "User",  "reqd": 1},
-                {"fieldname": "title", "fieldtype": "Data",                    "label": "Title", "reqd": 1},
+                {"fieldname": "user", "fieldtype": "Link", "options": "User", "label": "User", "reqd": 1},
+                {"fieldname": "title", "fieldtype": "Data", "label": "Title", "reqd": 1},
             ],
-            "permissions": [{"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1}],
+            "permissions": [
+                {"role": "Accounts User", "read": 1, "write": 1, "create": 1, "delete": 1},
+            ],
         }).insert(ignore_permissions=True)
 
+    #  Chat AI Message (The 'Messages' table)
+    # a 'role' field and change 'message/reply' to a single 'content' field automatically, avoid garbage data
     if not frappe.db.exists("DocType", "Chat AI Message"):
         frappe.get_doc({
-            "doctype": "DocType", "name": "Chat AI Message",
-            "module": "FCRM", "custom": 1,
+            "doctype": "DocType",
+            "name": "Chat AI Message",
+            "module": "FCRM",
+            "custom": 1,
             "fields": [
-                {"fieldname": "user",         "fieldtype": "Link", "options": "User",                "label": "User",         "reqd": 1},
-                {"fieldname": "conversation", "fieldtype": "Link", "options": "Chat AI Conversation", "label": "Conversation"},
-                {"fieldname": "message",      "fieldtype": "Long Text",                               "label": "Message",      "reqd": 1},
-                {"fieldname": "reply",        "fieldtype": "Long Text",                               "label": "Reply",        "reqd": 1},
+                {"fieldname": "user", "fieldtype": "Link", "options": "User", "label": "User", "reqd": 1},
+                {"fieldname": "conversation", "fieldtype": "Link", "options": "Chat AI Conversation", "label": "Conversation", "reqd": 1},
+                {
+                    "fieldname": "role", 
+                    "fieldtype": "Select", 
+                    "options": "user\nassistant", # This maps to 'role' TEXT column
+                    "label": "Role", 
+                    "reqd": 1
+                },
+                {"fieldname": "content", "fieldtype": "Long Text", "label": "Content", "reqd": 1},
             ],
-            "permissions": [{"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1}],
+            "permissions": [
+                {"role": "Accounts User", "read": 1, "write": 1, "create": 1, "delete": 1},
+            ],
         }).insert(ignore_permissions=True)
 
     frappe.db.commit()
-    print("setup_doctypes complete.")

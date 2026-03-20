@@ -94,8 +94,11 @@ const sendToRAG = async (text) => {
         const { call } = await import('frappe-ui')
         await call('crm.api.chat_api.save_message', {
           conversation_id: chatStore.currentConversationId,
-          message: text,
-          reply:   fullReply,
+          role: 'user', content: text
+        })
+        await call('crm.api.chat_api.save_message', {
+          conversation_id: chatStore.currentConversationId,
+          role: 'assistant', content: fullReply
         })
       } catch (e) { console.error('save_message:', e) }
     }

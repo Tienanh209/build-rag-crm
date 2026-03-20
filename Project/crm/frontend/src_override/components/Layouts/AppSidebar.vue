@@ -214,7 +214,6 @@ const isFCSite = ref(window.is_fc_site)
 const isDemoSite = ref(window.is_demo_site)
 
 const showChatPopup = ref(false)
-console.log('[AppSidebar] showChatPopup initial:', showChatPopup.value)
 
 const links = [
   {

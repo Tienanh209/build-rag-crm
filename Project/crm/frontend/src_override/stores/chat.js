@@ -67,12 +67,11 @@ export const useChatStore = defineStore('chat', () => {
   const getHistory = async (conversation_id) => {
     try {
       const r = await call(M('get_chat_history'), { conversation_id })
-      // Convert DB rows → AI SDK UIMessage format
-      // ai@3.x Message shape: { id, role, content } — no 'parts' field
-      return (r?.message ?? []).flatMap((m) => [
-        { id: `${m.name}-u`, role: 'user',      content: m.message },
-        { id: `${m.name}-a`, role: 'assistant', content: m.reply   },
-      ])
+      return (r ?? []).map((m) => ({
+        id: m.id,
+        role: m.role,        
+        content: m.content,  
+      }))
     } catch (e) {
       console.error('getHistory:', e)
       return []

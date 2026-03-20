@@ -1,14 +1,24 @@
-.DS_Store
-*.pyc
-*.egg-info
-*.swp
-__pycache__
-dev-dist
-tags
-node_modules
-crm/public/frontend
-crm/www/crm.html
-build
+# .DS_Store
+# *.pyc
+# *.egg-info
+# *.swp
+# __pycache__
+# dev-dist
+# tags
+# node_modules
+# crm/public/frontend
+# crm/www/crm.html
+# build
 
-.vscode
-.env
+# .vscode
+# .env
+
+# Ignore all files/folders in the root
+/*
+
+# Allow the Project folder itself (but not its other contents)
+!/Project/
+
+# Ignore everything inside Project EXCEPT crm
+/Project/*
+!/Project/crm/
